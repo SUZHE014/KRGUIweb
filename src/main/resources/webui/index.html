@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<!--
+  KRGUIweb 默认示例网页
+  ------------------------------------------------------------
+  本文件由插件首次启动自动生成，可以直接替换成你自己的网页。
+  页面中所有 {变量名} 都会在访问时替换成实时数据，
+  完整变量列表见插件目录下的 help.md。
+  修改后无需重启，刷新网页即可生效。
+//-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{server_name} - 服务器官网</title>
+  <meta name="description" content="{server_name} Minecraft 服务器官方网站，实时查看在线人数、玩家列表与服务器状态。">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">K</span>
+        <span class="brand-text">KRGUIweb</span>
+      </a>
+      <nav class="nav">
+        <a href="#players">在线玩家</a>
+        <a href="#info">服务器信息</a>
+        <a href="#variables">变量示例</a>
+      </nav>
+      <div class="status-pill" id="header-status">
+        <span class="dot"></span>
+        <span>在线 <b data-live="online">{online_players}</b> 人</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 首屏 -->
+    <section class="hero">
+      <div class="container">
+        <p class="eyebrow">MINECRAFT SERVER</p>
+        <h1 class="hero-title">{server_name}</h1>
+        <p class="hero-motd">{motd}</p>
+
+        <div class="hero-badges">
+          <span class="badge badge-green">
+            <span class="dot"></span>
+            <span>在线 <b data-live="online">{online_players}</b> / <span data-live="max">{max_players}</span></span>
+          </span>
+          <span class="badge">TPS <b data-live="tps">{tps}</b></span>
+          <span class="badge">历史玩家 <b data-live="total">{total_players}</b></span>
+        </div>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#info">
+            <span class="btn-icon">▶</span>
+            加入服务器
+          </a>
+          <a class="btn btn-ghost" href="#players">查看在线玩家</a>
+        </div>
+
+        <p class="hero-address">服务器地址：<code>{mc_address}</code></p>
+      </div>
+    </section>
+
+    <!-- 数据卡片 -->
+    <section class="stats">
+      <div class="container stats-grid">
+        <article class="card stat-card">
+          <p class="stat-label">当前在线</p>
+          <p class="stat-value"><span data-live="online">{online_players}</span><span class="stat-unit">人</span></p>
+          <p class="stat-foot">上限 <span data-live="max">{max_players}</span> 人</p>
+        </article>
+        <article class="card stat-card">
+          <p class="stat-label">历史玩家</p>
+          <p class="stat-value"><span data-live="total">{total_players}</span><span class="stat-unit">人</span></p>
+          <p class="stat-foot">累计进入过服务器</p>
+        </article>
+        <article class="card stat-card">
+          <p class="stat-label">服务器 TPS</p>
+          <p class="stat-value"><span data-live="tps">{tps}</span></p>
+          <p class="stat-foot">满值 20 = 运行流畅</p>
+        </article>
+        <article class="card stat-card">
+          <p class="stat-label">运行时间</p>
+          <p class="stat-value stat-value-sm"><span data-live="uptime">{uptime}</span></p>
+          <p class="stat-foot">自本次启动以来</p>
+        </article>
+        <article class="card stat-card">
+          <p class="stat-label">内存使用</p>
+          <p class="stat-value"><span data-live="memory">{memory_used_mb}</span><span class="stat-unit">MB</span></p>
+          <p class="stat-foot">上限 <span data-live="memory-max">{memory_max_mb}</span> MB</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 在线玩家 -->
+    <section class="section" id="players">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">ONLINE PLAYERS</p>
+            <h2>在线玩家</h2>
+          </div>
+          <span class="muted">每 5 秒自动刷新</span>
+        </div>
+        <div class="card player-card">
+          <ul class="player-list" id="player-list">
+            {player_list}
+          </ul>
+          <p class="empty-tip" id="player-empty" hidden>暂时没有玩家在线，快来第一个加入吧！</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 服务器信息 -->
+    <section class="section" id="info">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">SERVER INFO</p>
+            <h2>服务器信息</h2>
+          </div>
+        </div>
+        <div class="info-grid">
+          <div class="card info-item">
+            <p class="info-label">服务器名称</p>
+            <p class="info-value">{server_name}</p>
+          </div>
+          <div class="card info-item">
+            <p class="info-label">连接地址</p>
+            <p class="info-value">{mc_address}</p>
+          </div>
+          <div class="card info-item">
+            <p class="info-label">服务端版本</p>
+            <p class="info-value">{mc_version}</p>
+          </div>
+          <div class="card info-item">
+            <p class="info-label">白名单</p>
+            <p class="info-value">{whitelist}</p>
+          </div>
+          <div class="card info-item">
+            <p class="info-label">网页地址</p>
+            <p class="info-value">{website_url}</p>
+          </div>
+          <div class="card info-item">
+            <p class="info-label">更新时间</p>
+            <p class="info-value">{date} {time}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 变量示例 -->
+    <section class="section" id="variables">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">TEMPLATE VARIABLES</p>
+            <h2>变量示例</h2>
+          </div>
+        </div>
+        <p class="section-desc">
+          下面这些 <code>{大括号}</code> 就是 KRGUIweb 的变量，访问网页时会自动替换成实时数据。
+          你可以复制到自己的网页里使用，完整列表见插件目录的 <code>help.md</code>。
+        </p>
+        <div class="card code-card">
+          <div class="code-row"><code>{online_players}</code><span>当前在线人数</span><b>{online_players}</b></div>
+          <div class="code-row"><code>{max_players}</code><span>服务器人数上限</span><b>{max_players}</b></div>
+          <div class="code-row"><code>{total_players}</code><span>历史玩家总数</span><b>{total_players}</b></div>
+          <div class="code-row"><code>{player_list}</code><span>在线玩家列表（HTML 列表）</span><b>见上方玩家区</b></div>
+          <div class="code-row"><code>{tps}</code><span>服务器 TPS</span><b>{tps}</b></div>
+          <div class="code-row"><code>{uptime}</code><span>运行时间</span><b>{uptime}</b></div>
+          <div class="code-row"><code>{memory_used_mb}</code><span>已用内存（MB）</span><b>{memory_used_mb} MB</b></div>
+          <div class="code-row"><code>{motd}</code><span>服务器 MOTD</span><b>{motd}</b></div>
+          <div class="code-row"><code>{server_name}</code><span>服务器名称</span><b>{server_name}</b></div>
+          <div class="code-row"><code>{custom_welcome}</code><span>自定义变量示例</span><b>{custom_welcome}</b></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>© 2026 {server_name} · 由 <a href="https://kerong.xin/mbuiwed" target="_blank" rel="noopener">KRGUIweb</a> v{plugin_version} 驱动</p>
+      <p class="muted">页面数据由服务器实时提供 · 更新于 {date} {time}</p>
+    </div>
+  </footer>
+
+  <script src="live.js"></script>
+</body>
+</html>

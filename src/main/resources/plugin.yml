@@ -1,0 +1,19 @@
+name: KRGUIweb
+version: '${project.version}'
+main: cn.kerong.krguiweb.KRGUIwebPlugin
+api-version: '1.19'
+author: KERONG
+description: 在 Minecraft 服务器上部署你的服务器官网，支持网页变量、JSON API 与全自动部署。
+website: https://kerong.xin/mbuiwed
+folia-supported: true
+load: POSTWORLD
+commands:
+  krguiweb:
+    description: KRGUIweb 管理命令
+    aliases: [krgweb, kweb]
+    usage: /krguiweb <reload|status|help>
+    permission: krguiweb.admin
+permissions:
+  krguiweb.admin:
+    description: 允许使用 KRGUIweb 管理命令
+    default: op
