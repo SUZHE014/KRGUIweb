@@ -55,6 +55,7 @@ public final class ConfigUpgrader {
                 Matcher ipMatcher = IP_PATTERN.matcher(text);
                 if (ipMatcher.find()) {
                     text = ipMatcher.replaceFirst("ip: 0.0.0.0");
+                    text = replaceIpComment(text);
                 } else {
                     text = insertBefore(text, "ip: 0.0.0.0");
                 }
@@ -127,6 +128,23 @@ public final class ConfigUpgrader {
             return text.substring(0, index) + line + "\n\n" + text.substring(index);
         }
         return line + "\n" + text;
+    }
+
+    /** 旧配置的 ip 注释块同步为新默认说明（只替换注释，不动其他内容）。 */
+    private static String replaceIpComment(String text) {
+        int start = text.indexOf("# 网页监听的网卡地址：");
+        if (start < 0) {
+            return text;
+        }
+        int ipIndex = text.indexOf("\nip:", start);
+        if (ipIndex < 0) {
+            return text;
+        }
+        String comment = "# 网页监听的网卡地址：\n"
+                + "#   0.0.0.0   = 监听所有网卡，允许外部访问（默认，云面板容器推荐）\n"
+                + "#   127.0.0.1 = 只允许服务器本机访问\n"
+                + "# ⚠ 非专业人士请勿改动，保持默认 0.0.0.0 即可\n";
+        return text.substring(0, start) + comment + text.substring(ipIndex + 1);
     }
 
     private static String appendBlock(String text, String block) {
