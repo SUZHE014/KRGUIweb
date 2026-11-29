@@ -14,6 +14,10 @@ public final class WebConfig {
     private final String ip;
     private final int port;
     private final String publicAddress;
+    private final boolean shareMainPort;
+    private final int sharedPort;
+    private final int mcTargetPort;
+    private final int sharedConnectTimeoutMs;
     private final Path webuiFolder;
     private final String indexFile;
     private final String notFoundFile;
@@ -28,26 +32,27 @@ public final class WebConfig {
     private final String motd;
     private final String mcAddress;
     private final Map<String, String> customVariables;
+    private final boolean logsEnabled;
+    private final Path logsFolder;
+    private final int logMaxSizeKb;
+    private final int logKeepDays;
+    private final boolean logRequests;
     private final boolean accessLog;
 
     private WebConfig(KRGUIwebPlugin plugin) {
         var config = plugin.getConfig();
         this.enabled = config.getBoolean("enabled", true);
-        this.ip = config.getString("ip", "127.0.0.1");
-        int configuredPort = config.getInt("port", 8080);
-        if (configuredPort < 1 || configuredPort > 65535) {
-            plugin.getLogger().warning("config.yml 的 port 无效: " + configuredPort + "，已回退到 8080");
-            configuredPort = 8080;
-        }
-        this.port = configuredPort;
+        this.ip = config.getString("ip", "0.0.0.0");
+        this.port = validPort(plugin, config.getInt("port", 8080), 8080, "port");
         this.publicAddress = config.getString("public-address", "");
+
+        this.shareMainPort = config.getBoolean("share-main-port", false);
+        this.sharedPort = validPort(plugin, config.getInt("shared-port", 25565), 25565, "shared-port");
+        this.mcTargetPort = validPort(plugin, config.getInt("mc-target-port", 25566), 25566, "mc-target-port");
+        this.sharedConnectTimeoutMs = Math.max(500, config.getInt("share-connect-timeout-ms", 5000));
+
         String folder = config.getString("webui-folder", "webui");
-        Path dataFolder = plugin.getDataFolder().toPath();
-        Path resolved = Path.of(folder);
-        if (!resolved.isAbsolute()) {
-            resolved = dataFolder.resolve(folder);
-        }
-        this.webuiFolder = resolved.toAbsolutePath().normalize();
+        this.webuiFolder = resolvePath(plugin, folder);
         this.indexFile = config.getString("index-file", "index.html");
         this.notFoundFile = config.getString("404-file", "404.html");
         this.directoryListing = config.getBoolean("directory-listing", false);
@@ -72,7 +77,29 @@ public final class WebConfig {
             }
         }
         this.customVariables = Collections.unmodifiableMap(customs);
+
+        this.logsEnabled = config.getBoolean("logs-enabled", true);
+        this.logsFolder = resolvePath(plugin, config.getString("logs-folder", "logs"));
+        this.logMaxSizeKb = Math.max(16, config.getInt("log-max-size-kb", 512));
+        this.logKeepDays = Math.max(0, config.getInt("log-keep-days", 30));
+        this.logRequests = config.getBoolean("log-requests", true);
         this.accessLog = config.getBoolean("access-log", false);
+    }
+
+    private static int validPort(KRGUIwebPlugin plugin, int value, int fallback, String key) {
+        if (value < 1 || value > 65535) {
+            plugin.getLogger().warning("config.yml 的 " + key + " 无效: " + value + "，已回退到 " + fallback);
+            return fallback;
+        }
+        return value;
+    }
+
+    private static Path resolvePath(KRGUIwebPlugin plugin, String folder) {
+        Path resolved = Path.of(folder == null || folder.isBlank() ? "webui" : folder);
+        if (!resolved.isAbsolute()) {
+            resolved = plugin.getDataFolder().toPath().resolve(resolved);
+        }
+        return resolved.toAbsolutePath().normalize();
     }
 
     public static WebConfig load(KRGUIwebPlugin plugin) {
@@ -84,26 +111,56 @@ public final class WebConfig {
     }
 
     public String getIp() {
-        return ip == null || ip.isBlank() ? "127.0.0.1" : ip.trim();
+        return ip == null || ip.isBlank() ? "0.0.0.0" : ip.trim();
     }
 
     public int getPort() {
         return port;
     }
 
+    /** 内置 HTTP 服务实际监听的地址：主端口共用模式下只监听本机。 */
+    public String getHttpBindIp() {
+        return shareMainPort ? "127.0.0.1" : getIp();
+    }
+
+    public int getHttpBindPort() {
+        return port;
+    }
+
+    public boolean isShareMainPort() {
+        return shareMainPort;
+    }
+
+    public String getSharedIp() {
+        return getIp();
+    }
+
+    public int getSharedPort() {
+        return sharedPort;
+    }
+
+    public int getMcTargetPort() {
+        return mcTargetPort;
+    }
+
+    public int getSharedConnectTimeoutMs() {
+        return sharedConnectTimeoutMs;
+    }
+
     public String getPublicAddress() {
-        if (publicAddress == null || publicAddress.isBlank()) {
-            String displayIp = getIp();
-            if ("0.0.0.0".equals(displayIp) || "::".equals(displayIp) || "[::]".equals(displayIp)) {
-                displayIp = "127.0.0.1";
+        if (publicAddress != null && !publicAddress.isBlank()) {
+            String address = publicAddress.trim();
+            if (!address.startsWith("http://") && !address.startsWith("https://")) {
+                address = "http://" + address;
             }
-            return "http://" + displayIp + ":" + port;
+            return address;
         }
-        String address = publicAddress.trim();
-        if (!address.startsWith("http://") && !address.startsWith("https://")) {
-            address = "http://" + address;
+        String displayIp = getIp();
+        if ("0.0.0.0".equals(displayIp) || "::".equals(displayIp) || "[::]".equals(displayIp)) {
+            displayIp = "127.0.0.1";
         }
-        return address;
+        int displayPort = shareMainPort ? sharedPort : port;
+        return "http://" + displayIp + ":" + displayPort;
     }
 
     public Path getWebuiFolder() {
@@ -160,6 +217,26 @@ public final class WebConfig {
 
     public Map<String, String> getCustomVariables() {
         return customVariables;
+    }
+
+    public boolean isLogsEnabled() {
+        return logsEnabled;
+    }
+
+    public Path getLogsFolder() {
+        return logsFolder;
+    }
+
+    public int getLogMaxSizeKb() {
+        return logMaxSizeKb;
+    }
+
+    public int getLogKeepDays() {
+        return logKeepDays;
+    }
+
+    public boolean isLogRequests() {
+        return logRequests;
     }
 
     public boolean isAccessLog() {

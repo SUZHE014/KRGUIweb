@@ -1,6 +1,6 @@
 # KRGUIweb 使用教程
 
-> 版本：0.0.0.1
+> 版本：0.0.0.2
 > 官网：https://kerong.xin/mbuiwed
 > 本文件由插件首次启动时自动生成，包含全部变量教程与常见问题。
 > 修改网页文件后无需重启服务器，刷新网页即可生效。
@@ -24,7 +24,7 @@ KRGUIweb 是一个 Minecraft 服务端插件，它会在你的服务器上直接
 
 ## 二、快速开始（云面板 / 容器）
 
-1. 把 `KRGUIweb-0.0.0.1.jar` 放进服务器的 `plugins` 文件夹。
+1. 把 `KRGUIweb-0.0.0.2.jar` 放进服务器的 `plugins` 文件夹。
 2. 启动（或重启）服务器。
 3. 插件会自动生成：
    - `plugins/KRGUIweb/config.yml`（配置文件）
@@ -32,7 +32,7 @@ KRGUIweb 是一个 Minecraft 服务端插件，它会在你的服务器上直接
    - `plugins/KRGUIweb/webui/style.css`、`live.js`、`404.html`
    - `plugins/KRGUIweb/help.md`（本教程）
 4. 打开 `config.yml`，按需修改 `ip` 与 `port`。
-5. 执行 `/krguiweb reload`，或重启服务器。
+5. 执行 `/krgweb reload`，或重启服务器。
 6. 浏览器访问 `http://服务器IP:端口`。
 
 ### 云面板必读
@@ -40,8 +40,8 @@ KRGUIweb 是一个 Minecraft 服务端插件，它会在你的服务器上直接
 - **端口要在面板申请开放**：云面板通常默认只开放 Minecraft 端口（如 25565），
   网页端口（默认 8080）需要在面板的“端口管理 / 网络映射”里申请开放，
   再把开放的端口填写到 `config.yml` 的 `port`。
-- **IP 填写**：默认 `127.0.0.1` 只允许服务器本机访问。如果你在云面板容器里运行，
-  并且希望通过面板映射的端口访问网页，请把 `ip` 改成 `0.0.0.0`。
+- **IP 填写**：默认 `0.0.0.0`，监听所有网卡，云面板容器可直接访问。
+  ⚠ 非专业人士请勿改动，保持默认；如果只想让服务器本机访问，才改成 `127.0.0.1`。
 - **部分云面板厂家需要手动登记白名单**：如果访问时提示“域名未过白”或类似信息，
   请联系云面板厂家客服，让他们把你的域名 / IP 加白名单。
 - **端口被占用**：启动时控制台会提示无法监听，换一个端口再试（例如 8081、25566）。
@@ -52,10 +52,15 @@ KRGUIweb 是一个 Minecraft 服务端插件，它会在你的服务器上直接
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
+| `config-version` | `2` | 配置版本号（插件自动维护，请勿手动修改） |
 | `enabled` | `true` | 是否开启网页服务 |
-| `ip` | `127.0.0.1` | 监听地址；容器外网访问建议 `0.0.0.0` |
+| `ip` | `0.0.0.0` | 监听地址；⚠ 非专业人士请勿改动，保持默认 |
 | `port` | `8080` | 网页端口，浏览器输入 `服务器IP:端口` |
 | `public-address` | 空 | 对外展示的网页地址，影响 `{website_url}` 变量 |
+| `share-main-port` | `false` | 实验性：与 MC 主端口共用（见“主端口共用”章节） |
+| `shared-port` | `25565` | 主端口共用时对外的主端口 |
+| `mc-target-port` | `25566` | 主端口共用时 MC 服务端内部端口 |
+| `share-connect-timeout-ms` | `5000` | 主端口共用连接超时（毫秒） |
 | `webui-folder` | `webui` | 网页文件目录（相对插件文件夹，可写绝对路径） |
 | `index-file` | `index.html` | 首页文件名 |
 | `404-file` | `404.html` | 404 页面文件名，留空使用内置页面 |
@@ -70,13 +75,20 @@ KRGUIweb 是一个 Minecraft 服务端插件，它会在你的服务器上直接
 | `motd` | 空 | 服务器 MOTD，留空使用 `server.properties` 的 `motd` |
 | `mc-address` | 空 | Minecraft 连接地址，显示在 `{mc_address}` |
 | `custom-variables` | 示例 | 自定义变量，网页写 `{custom_名字}` |
-| `access-log` | `false` | 是否打印网页访问日志 |
+| `logs-enabled` | `true` | 是否开启文件日志（`logs` 文件夹） |
+| `logs-folder` | `logs` | 日志目录（相对插件文件夹） |
+| `log-max-size-kb` | `512` | 单个日志文件最大 KB，超过自动新建 |
+| `log-keep-days` | `30` | 日志保留天数，0 = 不清理 |
+| `log-requests` | `true` | 是否记录每个网页请求（详细日志） |
+| `access-log` | `false` | 是否在控制台打印网页访问日志 |
 
 ### 修改配置后怎么生效？
 
-- 修改 `ip`、`port`、`webui-folder` 等：执行 `/krguiweb reload`，网页服务会自动重启。
+- 修改 `ip`、`port`、`webui-folder`、日志、主端口共用等：执行 `/krgweb reload`，网页服务会自动重启。
 - 只改网页文件（`webui` 里的 HTML/CSS/JS）：不需要任何命令，刷新网页即可。
-- 修改 `server-name`、`motd`、`custom-variables` 等展示信息：`/krguiweb reload` 即时生效。
+- 修改 `server-name`、`motd`、`custom-variables` 等展示信息：`/krgweb reload` 即时生效。
+- 从 0.0.0.1 升级到 0.0.0.2：旧配置里的 `ip: 127.0.0.1` 会自动升级为 `0.0.0.0`，
+  并写入 `config-version: 2`；用户自改的其他 IP 不会被改动。
 
 ---
 
@@ -119,7 +131,7 @@ KRGUIweb 是一个 Minecraft 服务端插件，它会在你的服务器上直接
 | `{whitelist}` | 白名单状态 | `开启` / `关闭` |
 | `{plugin_version}` | 插件版本 | `0.0.0.1` |
 | `{website_url}` | 网页访问地址 | `http://127.0.0.1:8080` |
-| `{server_ip}` | 网页监听 IP | `127.0.0.1` |
+| `{server_ip}` | 网页监听 IP | `0.0.0.0` |
 | `{server_port}` | 网页端口 | `8080` |
 
 ### 4.3 性能与时间
@@ -197,7 +209,7 @@ custom-variables:
   "serverName": "我的服务器",
   "motd": "欢迎来到我们的世界",
   "mcVersion": "1.20.4-R0.1-SNAPSHOT",
-  "pluginVersion": "0.0.0.1",
+  "pluginVersion": "0.0.0.2",
   "whitelist": false,
   "timestamp": 1764424200000
 }
@@ -233,12 +245,12 @@ JavaScript 示例：
 
 | 命令 | 权限 | 说明 |
 |---|---|---|
-| `/krguiweb` | `krguiweb.admin` | 查看网页服务状态 |
-| `/krguiweb status` | `krguiweb.admin` | 查看状态（同上） |
-| `/krguiweb reload` | `krguiweb.admin` | 重载配置并重启网页服务 |
-| `/krguiweb help` | `krguiweb.admin` | 显示帮助 |
+| `/krgweb` | `krguiweb.admin` | 查看网页服务状态 |
+| `/krgweb status` | `krguiweb.admin` | 查看状态（同上） |
+| `/krgweb reload` | `krguiweb.admin` | 重载配置并重启网页服务 |
+| `/krgweb help` | `krguiweb.admin` | 显示帮助 |
 
-别名：`/krgweb`、`/kweb`。权限默认仅 OP 拥有。
+兼容旧命令：`/krguiweb`、`/kweb`。权限默认仅 OP 拥有。
 
 ---
 
@@ -254,20 +266,75 @@ JavaScript 示例：
 
 ---
 
-## 八、常见问题（FAQ）
+## 八、日志（logs 文件夹）
+
+插件会在 `plugins/KRGUIweb/logs/` 下写入超详细日志：
+
+- 每天新建一个文件：`krguiweb-YYYY-MM-dd.log`
+- 单个文件超过 `log-max-size-kb`（默认 512KB）自动新建：`krguiweb-YYYY-MM-dd-1.log`、`-2.log`……
+- 超过 `log-keep-days`（默认 30 天）的旧日志自动清理
+- 日志内容：启动/关闭、配置升级、配置摘要、网页请求（方法/路径/状态/字节/耗时/来源 IP）、
+  JSON API、玩家加入/退出、主端口共用连接、错误等
+
+相关配置：
+
+```yaml
+logs-enabled: true
+logs-folder: logs
+log-max-size-kb: 512
+log-keep-days: 30
+log-requests: true
+```
+
+查看日志：直接用面板文件管理器打开 `plugins/KRGUIweb/logs/`，或执行 `/krgweb status` 查看日志目录。
+
+---
+
+## 九、主端口共用（实验性）
+
+某些云面板只开放一个主端口（例如 25565），网页端口无法单独开放。
+开启 `share-main-port` 后，插件会监听这个主端口，自动识别流量：
+
+- 浏览器 HTTP 请求 → 转发到内部网页端口（`port`，默认 8080）
+- Minecraft 客户端连接 → 转发到 `mc-target-port`（默认 25566）
+
+### 使用步骤
+
+1. 打开 `server.properties`，把 `server-port` 改为 `25566`（与 `mc-target-port` 一致）；
+2. 打开 `config.yml`，设置：
+
+   ```yaml
+   share-main-port: true
+   shared-port: 25565
+   mc-target-port: 25566
+   ```
+
+3. 重启服务器；
+4. 面板只开放 `25565`（`shared-port`），网页和 MC 都走这个端口。
+
+### 注意
+
+- 如果 `server-port` 仍然是 25565，插件无法绑定主端口，日志会提示；
+- 主端口共用是实验性功能，会增加一层转发；能用独立端口时优先用独立端口；
+- MC 客户端连接地址仍然是 `服务器IP:25565`（主端口），网页也是 `http://服务器IP:25565`；
+- 部分面板可能会对主端口做协议限制，若无法连接请关闭此功能并改用独立端口。
+
+---
+
+## 十、常见问题（FAQ）
 
 **Q1：浏览器打不开网页？**
 1. 确认服务器已启动，控制台有“网页服务已启动”的日志；
 2. 确认 `config.yml` 的 `port` 与浏览器输入的端口一致；
 3. 云面板需要在面板里申请开放该端口；
-4. 容器内如果用面板映射访问，把 `ip` 改成 `0.0.0.0`；
+4. 确认 `ip` 是 `0.0.0.0`（默认；若曾被改成 127.0.0.1 请改回来）；
 5. 检查服务器防火墙 / 安全组是否放行该端口。
 
 **Q2：提示“域名未过白”怎么办？**
 部分云面板厂家要求手动登记域名或 IP 白名单，请联系厂家客服处理。
 
 **Q3：端口被占用怎么办？**
-换一个未被占用的端口（例如 8081、25566），修改 `port` 后 `/krguiweb reload`。
+换一个未被占用的端口（例如 8081、25566），修改 `port` 后 `/krgweb reload`。
 
 **Q4：网页变量没有替换？**
 - 检查 `variable-replacement` 是否为 `true`；
@@ -281,16 +348,29 @@ TPS 由 Paper / Purpur 提供，Spigot 等服务端没有该接口，属于正�
 可以。插件会自动检测 Folia，并使用其全局区域调度器采集数据。
 
 **Q7：如何查看插件版本？**
-游戏内执行 `/krguiweb status`，或查看控制台启动日志。
+游戏内执行 `/krgweb status`，或查看控制台启动日志。
+
+**Q8：升级 0.0.0.2 后 ip 会变吗？**
+如果旧配置的 `ip` 是 0.0.0.1 的默认值 `127.0.0.1`，插件会自动升级为 `0.0.0.0` 并写入 `config-version: 2`；
+如果你自己改成了其他 IP（例如 192.168.1.10），不会被改动。
+
+**Q9：日志文件在哪里？**
+`plugins/KRGUIweb/logs/`，每天一个文件，单个文件超过 512KB 自动新建，默认保留 30 天。
+
+**Q10：主端口共用怎么用？**
+把 `server-port` 改为 `mc-target-port`（默认 25566），开启 `share-main-port`，
+面板只开放 `shared-port`（默认 25565），详见“主端口共用”章节。
 
 ---
 
-## 九、目录结构
+## 十一、目录结构
 
 ```
 plugins/KRGUIweb/
 ├── config.yml          # 配置文件
 ├── help.md             # 本教程
+├── logs/               # 超详细日志（按天 + 512KB 轮转）
+│   └── krguiweb-2026-11-29.log
 └── webui/              # 网页文件目录
     ├── index.html      # 首页（示例网页，含变量）
     ├── style.css       # 示例样式

@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** KRGUIweb 管理命令：/krguiweb status|reload|help */
+/** KRGUIweb 管理命令：/krgweb status|reload|help（兼容 /krguiweb）。 */
 public final class KrguiwebCommand implements CommandExecutor, TabCompleter {
 
     private final KRGUIwebPlugin plugin;
@@ -52,9 +52,17 @@ public final class KrguiwebCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.GRAY + "网页服务: "
                 + (running ? ChatColor.GREEN + "运行中" : ChatColor.RED + "未运行"));
         sender.sendMessage(ChatColor.GRAY + "访问地址: " + ChatColor.WHITE
-                + "http://" + config.getIp() + ":" + config.getPort());
+                + (running ? manager.getAddress() : config.getPublicAddress()));
+        if (config.isShareMainPort()) {
+            sender.sendMessage(ChatColor.GRAY + "主端口共用: " + ChatColor.GREEN + "开启"
+                    + ChatColor.GRAY + " (HTTP 127.0.0.1:" + config.getPort()
+                    + " / MC 127.0.0.1:" + config.getMcTargetPort() + ")");
+        }
         sender.sendMessage(ChatColor.GRAY + "网页目录: " + ChatColor.WHITE
                 + config.getWebuiFolder());
+        sender.sendMessage(ChatColor.GRAY + "日志目录: " + ChatColor.WHITE
+                + config.getLogsFolder()
+                + (config.isLogsEnabled() ? "" : ChatColor.RED + "（已关闭）"));
         sender.sendMessage(ChatColor.GRAY + "在线人数: " + ChatColor.WHITE
                 + plugin.getStatusService().getSnapshot().getOnline()
                 + ChatColor.GRAY + " / " + ChatColor.WHITE
@@ -63,14 +71,15 @@ public final class KrguiwebCommand implements CommandExecutor, TabCompleter {
                 + (config.isVariableReplacement() ? ChatColor.GREEN + "开启" : ChatColor.RED + "关闭")
                 + ChatColor.GRAY + " | JSON API: "
                 + (config.isApiEnabled() ? ChatColor.GREEN + "开启" : ChatColor.RED + "关闭"));
-        sender.sendMessage(ChatColor.GRAY + "帮助: " + ChatColor.WHITE + "/krguiweb help");
+        sender.sendMessage(ChatColor.GRAY + "帮助: " + ChatColor.WHITE + "/krgweb help");
     }
 
     private void sendHelp(CommandSender sender) {
         sender.sendMessage(ChatColor.GOLD + "===== KRGUIweb 帮助 =====");
-        sender.sendMessage(ChatColor.YELLOW + "/krguiweb status " + ChatColor.GRAY + "- 查看网页服务状态");
-        sender.sendMessage(ChatColor.YELLOW + "/krguiweb reload " + ChatColor.GRAY + "- 重载配置并重启网页服务");
-        sender.sendMessage(ChatColor.YELLOW + "/krguiweb help " + ChatColor.GRAY + "- 显示本帮助");
+        sender.sendMessage(ChatColor.YELLOW + "/krgweb status " + ChatColor.GRAY + "- 查看网页服务状态");
+        sender.sendMessage(ChatColor.YELLOW + "/krgweb reload " + ChatColor.GRAY + "- 重载配置并重启网页服务");
+        sender.sendMessage(ChatColor.YELLOW + "/krgweb help " + ChatColor.GRAY + "- 显示本帮助");
+        sender.sendMessage(ChatColor.GRAY + "兼容命令: /krguiweb、/kweb");
         sender.sendMessage(ChatColor.GRAY + "变量教程: 插件目录下的 help.md");
     }
 

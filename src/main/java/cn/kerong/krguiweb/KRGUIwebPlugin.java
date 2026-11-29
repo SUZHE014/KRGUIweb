@@ -1,7 +1,10 @@
 package cn.kerong.krguiweb;
 
 import cn.kerong.krguiweb.command.KrguiwebCommand;
+import cn.kerong.krguiweb.config.ConfigUpgrader;
 import cn.kerong.krguiweb.config.WebConfig;
+import cn.kerong.krguiweb.listener.PlayerListener;
+import cn.kerong.krguiweb.log.FileLogger;
 import cn.kerong.krguiweb.util.SchedulerAdapter;
 import cn.kerong.krguiweb.web.StatusService;
 import cn.kerong.krguiweb.web.WebServerManager;
@@ -10,6 +13,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 
 /**
  * KRGUIweb 主类。
@@ -23,12 +27,17 @@ public final class KRGUIwebPlugin extends JavaPlugin {
     private WebServerManager webServerManager;
     private SchedulerAdapter scheduler;
     private SchedulerAdapter.TaskHandle snapshotTask;
+    private FileLogger fileLogger;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        ConfigUpgrader.UpgradeResult upgrade = ConfigUpgrader.upgrade(this);
         ensureFiles();
         this.webConfig = WebConfig.load(this);
+        initLogger();
+        logStartup(upgrade);
+
         this.statusService = new StatusService(this);
         this.scheduler = new SchedulerAdapter(this);
 
@@ -37,12 +46,15 @@ public final class KRGUIwebPlugin extends JavaPlugin {
 
         startWebServer();
 
-        PluginCommand command = getCommand("krguiweb");
-        if (command != null) {
-            KrguiwebCommand executor = new KrguiwebCommand(this);
-            command.setExecutor(executor);
-            command.setTabCompleter(executor);
+        KrguiwebCommand executor = new KrguiwebCommand(this);
+        for (String name : List.of("krgweb", "krguiweb")) {
+            PluginCommand command = getCommand(name);
+            if (command != null) {
+                command.setExecutor(executor);
+                command.setTabCompleter(executor);
+            }
         }
+        getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
 
         getLogger().info("KRGUIweb v" + getDescription().getVersion() + " 已加载"
                 + (scheduler.isFolia() ? "（Folia 多线程模式）" : "（标准 Bukkit 调度）"));
@@ -57,6 +69,11 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         if (webServerManager != null) {
             webServerManager.stop();
             webServerManager = null;
+        }
+        if (fileLogger != null) {
+            fileLogger.info("KRGUIweb 已关闭");
+            fileLogger.close();
+            fileLogger = null;
         }
         getLogger().info("KRGUIweb 已关闭");
     }
@@ -85,6 +102,56 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         }
     }
 
+    /** 初始化文件日志（reload 时会重新创建，应用新的目录/大小/保留天数）。 */
+    private void initLogger() {
+        if (fileLogger != null) {
+            fileLogger.close();
+            fileLogger = null;
+        }
+        fileLogger = new FileLogger(webConfig.getLogsFolder(),
+                webConfig.getLogMaxSizeKb(), webConfig.getLogKeepDays());
+        if (!webConfig.isLogsEnabled()) {
+            getLogger().info("文件日志已关闭 (logs-enabled: false)");
+            return;
+        }
+        fileLogger.start();
+        if (fileLogger.isEnabled()) {
+            fileLogger.info("日志系统启动: " + webConfig.getLogsFolder()
+                    + "（单文件上限 " + webConfig.getLogMaxSizeKb() + "KB，保留 "
+                    + webConfig.getLogKeepDays() + " 天）");
+        } else {
+            getLogger().warning("无法创建日志目录: " + webConfig.getLogsFolder());
+        }
+    }
+
+    private void logStartup(ConfigUpgrader.UpgradeResult upgrade) {
+        fileLogger.info("KRGUIweb v" + getDescription().getVersion() + " 启用");
+        fileLogger.info("配置: ip=" + webConfig.getIp()
+                + ", port=" + webConfig.getPort()
+                + ", share-main-port=" + webConfig.isShareMainPort()
+                + ", webui=" + webConfig.getWebuiFolder()
+                + ", logs=" + webConfig.getLogsFolder());
+        if (upgrade.changed()) {
+            fileLogger.info("配置升级: config-version " + upgrade.oldVersion()
+                    + " -> " + upgrade.newVersion());
+            if (upgrade.ipChanged()) {
+                fileLogger.info("配置升级: ip " + upgrade.oldIp() + " -> " + upgrade.newIp()
+                        + "（旧默认自动升级）");
+            }
+            if (upgrade.keysAdded()) {
+                fileLogger.info("配置升级: 已补充新增配置键（logs / 主端口共用）");
+            }
+        }
+        if (webConfig.isShareMainPort()) {
+            fileLogger.info("主端口共用: " + webConfig.getSharedIp() + ":" + webConfig.getSharedPort()
+                    + " -> HTTP 127.0.0.1:" + webConfig.getPort()
+                    + " / MC 127.0.0.1:" + webConfig.getMcTargetPort());
+            if ("127.0.0.1".equals(webConfig.getIp())) {
+                fileLogger.warn("主端口共用已开启，但 ip 是 127.0.0.1，面板无法访问；请保持默认 0.0.0.0");
+            }
+        }
+    }
+
     /** 启动网页服务（失败不会影响服务器运行，只记录原因）。 */
     public void startWebServer() {
         if (!webConfig.isEnabled()) {
@@ -93,32 +160,49 @@ public final class KRGUIwebPlugin extends JavaPlugin {
                 webServerManager = null;
             }
             getLogger().info("网页服务已在配置中关闭 (enabled: false)");
+            fileLogger.info("网页服务已在配置中关闭 (enabled: false)");
             return;
         }
         if (webServerManager != null) {
             webServerManager.stop();
         }
-        webServerManager = new WebServerManager(this, webConfig, statusService);
+        webServerManager = new WebServerManager(this, webConfig, statusService, fileLogger);
         try {
             webServerManager.start();
         } catch (IOException | IllegalArgumentException e) {
             webServerManager = null;
             getLogger().warning("网页服务启动失败：" + e.getMessage());
+            fileLogger.error("网页服务启动失败: " + e.getMessage());
             getLogger().warning("请检查 config.yml 中的 ip / port：");
+            fileLogger.warn("请检查 config.yml 中的 ip / port：");
             getLogger().warning("  1) 端口是否被其他程序占用（换一个端口再试）");
+            fileLogger.warn("  1) 端口是否被其他程序占用（换一个端口再试）");
             getLogger().warning("  2) 云面板是否已申请开放该端口");
-            getLogger().warning("  3) 容器内需要外网访问时，ip 建议填 0.0.0.0");
-            getLogger().warning("修改后执行 /krguiweb reload 重新启动网页服务");
+            fileLogger.warn("  2) 云面板是否已申请开放该端口");
+            getLogger().warning("  3) 主端口共用模式需把 server-port 改为 mc-target-port 并重启");
+            fileLogger.warn("  3) 主端口共用模式需把 server-port 改为 mc-target-port 并重启");
+            getLogger().warning("修改后执行 /krgweb reload 重新启动网页服务");
+            fileLogger.warn("修改后执行 /krgweb reload 重新启动网页服务");
         }
     }
 
     /** 重载配置并重启网页服务。 */
     public void reloadPlugin() {
         reloadConfig();
+        ConfigUpgrader.UpgradeResult upgrade = ConfigUpgrader.upgrade(this);
         this.webConfig = WebConfig.load(this);
         ensureFiles();
-        statusService.refresh();
+        initLogger();
 
+        if (upgrade.changed()) {
+            fileLogger.info("配置升级: config-version " + upgrade.oldVersion()
+                    + " -> " + upgrade.newVersion());
+            if (upgrade.ipChanged()) {
+                fileLogger.info("配置升级: ip " + upgrade.oldIp() + " -> " + upgrade.newIp());
+            }
+        }
+
+        statusService.refresh();
         if (snapshotTask != null) {
             snapshotTask.cancel();
             snapshotTask = null;
@@ -127,6 +211,7 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         snapshotTask = scheduler.scheduleRepeating(statusService, 20L, periodTicks);
 
         startWebServer();
+        fileLogger.info("配置已重载，网页服务已重启");
     }
 
     public WebConfig getWebConfig() {
@@ -143,5 +228,9 @@ public final class KRGUIwebPlugin extends JavaPlugin {
 
     public SchedulerAdapter getScheduler() {
         return scheduler;
+    }
+
+    public FileLogger getFileLogger() {
+        return fileLogger;
     }
 }

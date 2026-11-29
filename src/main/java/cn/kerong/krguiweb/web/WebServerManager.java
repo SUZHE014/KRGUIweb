@@ -2,6 +2,7 @@ package cn.kerong.krguiweb.web;
 
 import cn.kerong.krguiweb.KRGUIwebPlugin;
 import cn.kerong.krguiweb.config.WebConfig;
+import cn.kerong.krguiweb.log.FileLogger;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -27,14 +28,19 @@ public final class WebServerManager {
     private final KRGUIwebPlugin plugin;
     private final WebConfig config;
     private final StatusService statusService;
+    private final FileLogger fileLogger;
     private HttpServer server;
     private ExecutorService executor;
+    private SharedPortProxy sharedProxy;
     private volatile boolean running;
+    private final ThreadLocal<RequestLog> currentRequest = new ThreadLocal<>();
 
-    public WebServerManager(KRGUIwebPlugin plugin, WebConfig config, StatusService statusService) {
+    public WebServerManager(KRGUIwebPlugin plugin, WebConfig config,
+                            StatusService statusService, FileLogger fileLogger) {
         this.plugin = plugin;
         this.config = config;
         this.statusService = statusService;
+        this.fileLogger = fileLogger;
     }
 
     public boolean isRunning() {
@@ -42,14 +48,18 @@ public final class WebServerManager {
     }
 
     public String getAddress() {
-        return "http://" + config.getIp() + ":" + config.getPort();
+        if (config.isShareMainPort()) {
+            return config.getPublicAddress();
+        }
+        return "http://" + config.getHttpBindIp() + ":" + config.getHttpBindPort();
     }
 
     public void start() throws IOException {
         if (running) {
             stop();
         }
-        InetSocketAddress address = new InetSocketAddress(config.getIp(), config.getPort());
+        InetSocketAddress address = new InetSocketAddress(
+                config.getHttpBindIp(), config.getHttpBindPort());
         HttpServer httpServer = HttpServer.create(address, 64);
         httpServer.createContext("/", this::handle);
 
@@ -64,12 +74,52 @@ public final class WebServerManager {
         httpServer.start();
         this.server = httpServer;
         this.running = true;
-        plugin.getLogger().info("网页服务已启动: " + getAddress()
+
+        String addressText = "http://" + config.getHttpBindIp() + ":" + config.getHttpBindPort();
+        if (config.isShareMainPort()) {
+            addressText = config.getPublicAddress()
+                    + " (内部 HTTP 127.0.0.1:" + config.getHttpBindPort() + ")";
+        }
+        plugin.getLogger().info("网页服务已启动: " + addressText
                 + "  (网页目录: " + config.getWebuiFolder() + ")");
+        fileLogger.info("网页服务已启动: " + addressText
+                + " (网页目录: " + config.getWebuiFolder() + ")");
+
+        if (config.isShareMainPort()) {
+            sharedProxy = new SharedPortProxy(plugin, config, fileLogger);
+            try {
+                sharedProxy.start();
+            } catch (IOException e) {
+                plugin.getLogger().warning("主端口共用启动失败：" + e.getMessage());
+                fileLogger.error("主端口共用启动失败: " + e.getMessage());
+                if (config.getSharedPort() == parseServerPort()) {
+                    String hint = "你的 server.properties 的 server-port 仍是 "
+                            + config.getSharedPort() + "，请改为 mc-target-port（"
+                            + config.getMcTargetPort() + "）并重启服务器后再试。";
+                    plugin.getLogger().warning(hint);
+                    fileLogger.warn(hint);
+                }
+                stop();
+                throw e;
+            }
+        }
+    }
+
+    private int parseServerPort() {
+        try {
+            return Integer.parseInt(cn.kerong.krguiweb.util.ServerProperties.get("server-port"));
+        } catch (RuntimeException e) {
+            return -1;
+        }
     }
 
     public void stop() {
         running = false;
+        if (sharedProxy != null) {
+            sharedProxy.stop();
+            sharedProxy = null;
+            fileLogger.info("主端口共用已停止");
+        }
         if (server != null) {
             try {
                 server.stop(0);
@@ -77,6 +127,7 @@ public final class WebServerManager {
                 // 关闭时忽略
             }
             server = null;
+            fileLogger.info("网页服务已停止");
         }
         if (executor != null) {
             executor.shutdownNow();
@@ -88,9 +139,12 @@ public final class WebServerManager {
         long start = System.currentTimeMillis();
         String method = exchange.getRequestMethod();
         String path = exchange.getRequestURI().getPath();
+        String remote = String.valueOf(exchange.getRemoteAddress());
         if (path == null || path.isEmpty()) {
             path = "/";
         }
+        RequestLog requestLog = new RequestLog();
+        currentRequest.set(requestLog);
         try {
             if (!"GET".equals(method) && !"HEAD".equals(method)) {
                 sendText(exchange, 405, "405 Method Not Allowed", "text/plain; charset=utf-8", method);
@@ -109,6 +163,7 @@ public final class WebServerManager {
             serveStatic(exchange, method, path, start);
         } catch (IOException ioException) {
             plugin.getLogger().warning("网页处理异常: " + ioException.getMessage());
+            fileLogger.error("网页处理异常: " + ioException.getMessage());
             try {
                 sendText(exchange, 500, "500 Internal Server Error",
                         "text/plain; charset=utf-8", method);
@@ -117,6 +172,7 @@ public final class WebServerManager {
             }
         } catch (Throwable throwable) {
             plugin.getLogger().warning("网页处理异常: " + throwable);
+            fileLogger.error("网页处理异常: " + throwable);
             try {
                 sendText(exchange, 500, "500 Internal Server Error",
                         "text/plain; charset=utf-8", method);
@@ -124,6 +180,13 @@ public final class WebServerManager {
                 // 忽略
             }
         } finally {
+            long duration = System.currentTimeMillis() - start;
+            if (config.isLogRequests()) {
+                fileLogger.info("HTTP " + method + " " + path + " -> " + requestLog.status
+                        + " " + requestLog.bytes + "B " + duration + "ms " + remote);
+            }
+            logAccess(method, path, requestLog.status, start);
+            currentRequest.remove();
             exchange.close();
         }
     }
@@ -285,6 +348,11 @@ public final class WebServerManager {
 
     private void sendBytes(HttpExchange exchange, int status, byte[] bytes, String contentType,
                            String method, boolean cors) throws IOException {
+        RequestLog requestLog = currentRequest.get();
+        if (requestLog != null) {
+            requestLog.status = status;
+            requestLog.bytes = bytes.length;
+        }
         exchange.getResponseHeaders().set("Content-Type", contentType);
         exchange.getResponseHeaders().set("Server", "KRGUIweb/" + plugin.getDescription().getVersion());
         exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
@@ -391,6 +459,12 @@ public final class WebServerManager {
             case "zip" -> "application/zip";
             default -> "application/octet-stream";
         };
+    }
+
+    /** 单次请求的响应统计（ThreadLocal，避免并发串扰）。 */
+    private static final class RequestLog {
+        private int status;
+        private long bytes;
     }
 
     /** 路径规范化工具（独立类名避免与 java.nio.file.Paths 混淆）。 */
