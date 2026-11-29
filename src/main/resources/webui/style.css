@@ -230,6 +230,12 @@ body {
   border-radius: 6px;
   font-family: var(--mono);
 }
+.hero-address code:empty::before,
+.info-value:empty::before {
+  content: "未配置";
+  color: var(--muted);
+  font-family: var(--font);
+}
 
 /* ---------- 数据卡片 ---------- */
 .stats { padding: 8px 0 12px; }

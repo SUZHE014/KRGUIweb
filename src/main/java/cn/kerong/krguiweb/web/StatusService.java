@@ -69,6 +69,9 @@ public final class StatusService implements Runnable {
 
         String serverName = config.getServerName();
         if (serverName == null || serverName.isBlank()) {
+            serverName = cn.kerong.krguiweb.util.ServerProperties.get("server-name");
+        }
+        if (serverName == null || serverName.isBlank()) {
             try {
                 serverName = Bukkit.getServer().getName();
             } catch (Throwable ignored) {
