@@ -8,7 +8,6 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -136,7 +135,7 @@ public final class WebServerManager {
             return;
         }
 
-        String decodedPath = URLDecoder.decode(path, StandardCharsets.UTF_8).replace('\\', '/');
+        String decodedPath = path.replace('\\', '/');
         if (decodedPath.contains("\u0000")) {
             sendText(exchange, 400, "400 Bad Request", "text/plain; charset=utf-8", method);
             return;
