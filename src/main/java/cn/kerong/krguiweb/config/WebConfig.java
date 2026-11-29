@@ -88,7 +88,11 @@ public final class WebConfig {
 
     public String getPublicAddress() {
         if (publicAddress == null || publicAddress.isBlank()) {
-            return "http://" + getIp() + ":" + port;
+            String displayIp = getIp();
+            if ("0.0.0.0".equals(displayIp) || "::".equals(displayIp) || "[::]".equals(displayIp)) {
+                displayIp = "127.0.0.1";
+            }
+            return "http://" + displayIp + ":" + port;
         }
         String address = publicAddress.trim();
         if (!address.startsWith("http://") && !address.startsWith("https://")) {
