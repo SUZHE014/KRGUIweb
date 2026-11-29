@@ -292,10 +292,8 @@ public final class WebServerManager {
         if (cors) {
             exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
-        } else if (contentType.startsWith("text/html")) {
-            exchange.getResponseHeaders().set("Cache-Control", "no-cache");
         } else {
-            exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600");
+            exchange.getResponseHeaders().set("Cache-Control", "no-cache");
         }
         if ("HEAD".equals(method)) {
             exchange.sendResponseHeaders(status, -1);

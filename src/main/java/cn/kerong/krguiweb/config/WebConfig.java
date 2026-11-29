@@ -34,7 +34,12 @@ public final class WebConfig {
         var config = plugin.getConfig();
         this.enabled = config.getBoolean("enabled", true);
         this.ip = config.getString("ip", "127.0.0.1");
-        this.port = config.getInt("port", 8080);
+        int configuredPort = config.getInt("port", 8080);
+        if (configuredPort < 1 || configuredPort > 65535) {
+            plugin.getLogger().warning("config.yml 的 port 无效: " + configuredPort + "，已回退到 8080");
+            configuredPort = 8080;
+        }
+        this.port = configuredPort;
         this.publicAddress = config.getString("public-address", "");
         String folder = config.getString("webui-folder", "webui");
         Path dataFolder = plugin.getDataFolder().toPath();

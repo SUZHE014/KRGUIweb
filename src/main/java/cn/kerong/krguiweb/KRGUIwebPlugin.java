@@ -88,6 +88,10 @@ public final class KRGUIwebPlugin extends JavaPlugin {
     /** 启动网页服务（失败不会影响服务器运行，只记录原因）。 */
     public void startWebServer() {
         if (!webConfig.isEnabled()) {
+            if (webServerManager != null) {
+                webServerManager.stop();
+                webServerManager = null;
+            }
             getLogger().info("网页服务已在配置中关闭 (enabled: false)");
             return;
         }
@@ -97,7 +101,7 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         webServerManager = new WebServerManager(this, webConfig, statusService);
         try {
             webServerManager.start();
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             webServerManager = null;
             getLogger().warning("网页服务启动失败：" + e.getMessage());
             getLogger().warning("请检查 config.yml 中的 ip / port：");
