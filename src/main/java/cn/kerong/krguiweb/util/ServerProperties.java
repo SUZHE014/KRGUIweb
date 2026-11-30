@@ -26,6 +26,12 @@ public final class ServerProperties {
         return value == null ? "" : value.trim();
     }
 
+    /** 使缓存失效（修改 server.properties 后调用）。 */
+    public static void invalidate() {
+        cache = null;
+        loadedAtMillis = 0L;
+    }
+
     private static Properties load() {
         long now = System.currentTimeMillis();
         Properties current = cache;

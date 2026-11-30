@@ -10,19 +10,23 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 配置升级器：
+ * 配置升级器（文本级合并，保留中文注释）：
  * <ul>
  *   <li>0.0.0.1 → 0.0.0.2：旧默认 ip 127.0.0.1 自动升级为 0.0.0.0（用户自改的 ip 不动）</li>
- *   <li>补充新增配置键（logs / 主端口共用），保留原有注释与顺序</li>
+ *   <li>0.0.0.2 → 0.0.0.3：share-main-port false/缺失 → auto；shared-port 废弃；
+ *       mc-target-port 旧默认 25566 → 0（自动）；补 internal-http-port / auto-fix-server-port</li>
+ *   <li>自动补 logs / 主端口共用配置键</li>
  * </ul>
- * 采用文本级合并，避免 Bukkit saveConfig() 把中文注释全部剥掉。
  */
 public final class ConfigUpgrader {
 
-    public static final int CURRENT_CONFIG_VERSION = 2;
+    public static final int CURRENT_CONFIG_VERSION = 3;
 
     private static final Pattern VERSION_PATTERN = Pattern.compile("(?m)^config-version:\\s*(\\d+)\\s*$");
     private static final Pattern IP_PATTERN = Pattern.compile("(?m)^ip:\\s*(.*?)\\s*$");
+    private static final Pattern SHARE_PATTERN = Pattern.compile("(?m)^share-main-port:\\s*(.*?)\\s*$");
+    private static final Pattern SHARED_PORT_PATTERN = Pattern.compile("(?m)^shared-port:\\s*.*$");
+    private static final Pattern MC_TARGET_PATTERN = Pattern.compile("(?m)^mc-target-port:\\s*(.*?)\\s*$");
     private static final String INSERT_BEFORE = "# 是否开启网页服务";
 
     private ConfigUpgrader() {
@@ -31,7 +35,8 @@ public final class ConfigUpgrader {
     public static UpgradeResult upgrade(KRGUIwebPlugin plugin) {
         Path file = plugin.getDataFolder().toPath().resolve("config.yml");
         if (!Files.isRegularFile(file)) {
-            return new UpgradeResult(false, CURRENT_CONFIG_VERSION, CURRENT_CONFIG_VERSION, "", "", false, false);
+            return new UpgradeResult(false, CURRENT_CONFIG_VERSION, CURRENT_CONFIG_VERSION,
+                    "", "", false, false);
         }
 
         String text;
@@ -39,7 +44,8 @@ public final class ConfigUpgrader {
             text = Files.readString(file, StandardCharsets.UTF_8);
         } catch (IOException e) {
             plugin.getLogger().warning("读取 config.yml 失败，跳过配置升级: " + e.getMessage());
-            return new UpgradeResult(false, CURRENT_CONFIG_VERSION, CURRENT_CONFIG_VERSION, "", "", false, false);
+            return new UpgradeResult(false, CURRENT_CONFIG_VERSION, CURRENT_CONFIG_VERSION,
+                    "", "", false, false);
         }
 
         int oldVersion = parseVersion(text);
@@ -61,6 +67,50 @@ public final class ConfigUpgrader {
                 }
                 ipChanged = true;
             }
+            changed = true;
+        }
+
+        if (oldVersion < 3) {
+            if (!text.contains("share-main-port:")) {
+                // 0.0.0.1 配置：整块追加主端口共用（正式功能）
+                text = appendBlock(text, shareBlock());
+                keysAdded = true;
+            } else {
+                // 0.0.0.2 配置：false/缺失 -> auto，true 保持
+                Matcher shareMatcher = SHARE_PATTERN.matcher(text);
+                if (shareMatcher.find()) {
+                    String value = shareMatcher.group(1).trim().toLowerCase(java.util.Locale.ROOT);
+                    boolean isTrue = "true".equals(value) || "yes".equals(value) || "on".equals(value);
+                    if (!isTrue) {
+                        text = shareMatcher.replaceFirst("share-main-port: auto");
+                    }
+                }
+                // 旧 shared-port 废弃
+                text = SHARED_PORT_PATTERN.matcher(text)
+                        .replaceFirst("# shared-port 已废弃：公共端口统一使用 port");
+                // 旧默认 mc-target-port 25566 -> 0（自动）
+                Matcher mcMatcher = MC_TARGET_PATTERN.matcher(text);
+                if (mcMatcher.find()) {
+                    if ("25566".equals(mcMatcher.group(1).trim())) {
+                        text = mcMatcher.replaceFirst("mc-target-port: 0");
+                    }
+                } else {
+                    text = insertAfterKey(text, "share-main-port", "mc-target-port: 0");
+                    keysAdded = true;
+                }
+                if (!text.contains("internal-http-port:")) {
+                    text = insertAfterKey(text, "mc-target-port", "internal-http-port: 0");
+                    keysAdded = true;
+                }
+                if (!text.contains("auto-fix-server-port:")) {
+                    text = insertAfterKey(text, "internal-http-port", "auto-fix-server-port: true");
+                    keysAdded = true;
+                }
+                if (!text.contains("share-connect-timeout-ms:")) {
+                    text = insertAfterKey(text, "auto-fix-server-port", "share-connect-timeout-ms: 5000");
+                    keysAdded = true;
+                }
+            }
 
             Matcher versionMatcher = VERSION_PATTERN.matcher(text);
             if (versionMatcher.find()) {
@@ -73,11 +123,6 @@ public final class ConfigUpgrader {
 
         if (!text.contains("logs-enabled:")) {
             text = appendBlock(text, logsBlock());
-            keysAdded = true;
-            changed = true;
-        }
-        if (!text.contains("share-main-port:")) {
-            text = appendBlock(text, shareBlock());
             keysAdded = true;
             changed = true;
         }
@@ -130,6 +175,16 @@ public final class ConfigUpgrader {
         return line + "\n" + text;
     }
 
+    private static String insertAfterKey(String text, String key, String lines) {
+        Pattern pattern = Pattern.compile("(?m)^" + Pattern.quote(key) + ":.*$");
+        Matcher matcher = pattern.matcher(text);
+        if (!matcher.find()) {
+            return text + "\n" + lines + "\n";
+        }
+        int end = matcher.end();
+        return text.substring(0, end) + "\n" + lines + text.substring(end);
+    }
+
     /** 旧配置的 ip 注释块同步为新默认说明（只替换注释，不动其他内容）。 */
     private static String replaceIpComment(String text) {
         int start = text.indexOf("# 网页监听的网卡地址：");
@@ -152,6 +207,19 @@ public final class ConfigUpgrader {
         return trimmed + "\n" + block;
     }
 
+    private static String shareBlock() {
+        return """
+                # ---------------------------- 主端口共用（正式功能） ----------------------------
+                # auto = 自动判断（推荐）；true = 强制开启；false = 关闭
+                # 开启后网页和 MC 共用面板主端口，详见 help.md
+                share-main-port: auto
+                internal-http-port: 0
+                mc-target-port: 0
+                auto-fix-server-port: true
+                share-connect-timeout-ms: 5000
+                """;
+    }
+
     private static String logsBlock() {
         return """
                 # ---------------------------- 日志 ----------------------------
@@ -164,18 +232,6 @@ public final class ConfigUpgrader {
                 log-max-size-kb: 512
                 log-keep-days: 30
                 log-requests: true
-                """;
-    }
-
-    private static String shareBlock() {
-        return """
-                # ---------------------------- 主端口共用（实验性） ----------------------------
-                # 某些云面板只开放一个主端口时使用，详见 help.md
-                # 使用前必须把 server.properties 的 server-port 改为 mc-target-port 并重启
-                share-main-port: false
-                shared-port: 25565
-                mc-target-port: 25566
-                share-connect-timeout-ms: 5000
                 """;
     }
 

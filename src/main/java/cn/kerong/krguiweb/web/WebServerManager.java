@@ -58,6 +58,9 @@ public final class WebServerManager {
         if (running) {
             stop();
         }
+        if (config.isShareMainPort() && config.getInternalHttpPort() <= 0) {
+            throw new IOException("主端口共用内部 HTTP 端口未就绪，请重启服务器后再试");
+        }
         InetSocketAddress address = new InetSocketAddress(
                 config.getHttpBindIp(), config.getHttpBindPort());
         HttpServer httpServer = HttpServer.create(address, 64);

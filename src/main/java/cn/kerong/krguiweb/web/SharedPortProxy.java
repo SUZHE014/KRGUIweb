@@ -59,7 +59,7 @@ public final class SharedPortProxy {
         this.running = true;
         this.executor.execute(this::acceptLoop);
         fileLogger.info("主端口共用已启动: " + config.getSharedIp() + ":" + config.getSharedPort()
-                + " (HTTP -> 127.0.0.1:" + config.getPort()
+                + " (HTTP -> 127.0.0.1:" + config.getInternalHttpPort()
                 + ", MC -> 127.0.0.1:" + config.getMcTargetPort() + ")");
     }
 
@@ -134,7 +134,7 @@ public final class SharedPortProxy {
             }
 
             boolean http = isHttp(peek, read);
-            int targetPort = http ? config.getPort() : config.getMcTargetPort();
+            int targetPort = http ? config.getInternalHttpPort() : config.getMcTargetPort();
             target = new Socket();
             target.connect(new InetSocketAddress("127.0.0.1", targetPort),
                     config.getSharedConnectTimeoutMs());

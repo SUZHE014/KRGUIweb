@@ -1,6 +1,6 @@
 # KRGUIweb 使用教程
 
-> 版本：0.0.0.2
+> 版本：0.0.0.3
 > 官网：https://kerong.xin/mbuiwed
 > 本文件由插件首次启动时自动生成，包含全部变量教程与常见问题。
 > 修改网页文件后无需重启服务器，刷新网页即可生效。
@@ -52,14 +52,15 @@ KRGUIweb 是一个 Minecraft 服务端插件，它会在你的服务器上直接
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
-| `config-version` | `2` | 配置版本号（插件自动维护，请勿手动修改） |
+| `config-version` | `3` | 配置版本号（插件自动维护，请勿手动修改） |
 | `enabled` | `true` | 是否开启网页服务 |
 | `ip` | `0.0.0.0` | 监听地址；⚠ 非专业人士请勿改动，保持默认 |
-| `port` | `8080` | 网页端口，浏览器输入 `服务器IP:端口` |
+| `port` | `8080` | 公共端口：浏览器输入 `服务器IP:端口`；面板单端口时填面板主端口（如 20294） |
 | `public-address` | 空 | 对外展示的网页地址，影响 `{website_url}` 变量 |
-| `share-main-port` | `false` | 实验性：与 MC 主端口共用（见“主端口共用”章节） |
-| `shared-port` | `25565` | 主端口共用时对外的主端口 |
-| `mc-target-port` | `25566` | 主端口共用时 MC 服务端内部端口 |
+| `share-main-port` | `auto` | 主端口共用：`auto` 自动判断 / `true` 强制开启 / `false` 关闭 |
+| `internal-http-port` | `0` | 内部 HTTP 端口（0 = 自动选择空闲端口） |
+| `mc-target-port` | `0` | MC 服务端内部端口（0 = 自动读取 server-port） |
+| `auto-fix-server-port` | `true` | 公共端口被 MC 占用时，自动修改 server-port 并提示重启 |
 | `share-connect-timeout-ms` | `5000` | 主端口共用连接超时（毫秒） |
 | `webui-folder` | `webui` | 网页文件目录（相对插件文件夹，可写绝对路径） |
 | `index-file` | `index.html` | 首页文件名 |
@@ -88,7 +89,7 @@ KRGUIweb 是一个 Minecraft 服务端插件，它会在你的服务器上直接
 - 只改网页文件（`webui` 里的 HTML/CSS/JS）：不需要任何命令，刷新网页即可。
 - 修改 `server-name`、`motd`、`custom-variables` 等展示信息：`/krgweb reload` 即时生效。
 - 从 0.0.0.1 升级到 0.0.0.2：旧配置里的 `ip: 127.0.0.1` 会自动升级为 `0.0.0.0`，
-  并写入 `config-version: 2`；用户自改的其他 IP 不会被改动。
+  并写入 `config-version: 3`；用户自改的其他 IP 不会被改动。
 
 ---
 
@@ -290,34 +291,47 @@ log-requests: true
 
 ---
 
-## 九、主端口共用（实验性）
+## 九、主端口共用（正式功能）
 
-某些云面板只开放一个主端口（例如 25565），网页端口无法单独开放。
-开启 `share-main-port` 后，插件会监听这个主端口，自动识别流量：
+很多云面板只开放一个主端口（可能是 20294、25565 或其他任意端口），
+网页端口无法单独开放。开启后，插件会监听这个公共端口，自动识别 HTTP 网页流量与
+Minecraft 流量，分别转发到内部网页端口和 MC 服务端端口，网页和 MC 共用同一个端口。
 
-- 浏览器 HTTP 请求 → 转发到内部网页端口（`port`，默认 8080）
-- Minecraft 客户端连接 → 转发到 `mc-target-port`（默认 25566）
+### 自动模式（推荐）
 
-### 使用步骤
+```yaml
+share-main-port: auto
+```
 
-1. 打开 `server.properties`，把 `server-port` 改为 `25566`（与 `mc-target-port` 一致）；
-2. 打开 `config.yml`，设置：
+- 如果 `port` 与 MC `server-port` 相同，插件自动开启共用；
+- 如果 MC 服务端正在使用公共端口，插件会自动把 `server-port` 改为空闲端口，
+  并在日志里提示“请重启服务器”；
+- 重启服务器后，网页和 MC 都走这个公共端口。
 
-   ```yaml
-   share-main-port: true
-   shared-port: 25565
-   mc-target-port: 25566
-   ```
+### 手动模式
 
-3. 重启服务器；
-4. 面板只开放 `25565`（`shared-port`），网页和 MC 都走这个端口。
+```yaml
+share-main-port: true
+port: 20294            # 面板开放的主端口（不一定是 25565）
+mc-target-port: 0      # 0 = 自动读取 server-port
+internal-http-port: 0  # 0 = 自动选择空闲端口
+```
+
+使用步骤：
+
+1. 把 `port` 填成面板开放的主端口（例如 20294、25565、30000 等）；
+2. `share-main-port` 设为 `auto` 或 `true`；
+3. 如果日志提示“已自动把 server-port 改为 xxx”，重启服务器；
+4. 面板只开放这个主端口，网页和 MC 都走它。
 
 ### 注意
 
-- 如果 `server-port` 仍然是 25565，插件无法绑定主端口，日志会提示；
-- 主端口共用是实验性功能，会增加一层转发；能用独立端口时优先用独立端口；
-- MC 客户端连接地址仍然是 `服务器IP:25565`（主端口），网页也是 `http://服务器IP:25565`；
-- 部分面板可能会对主端口做协议限制，若无法连接请关闭此功能并改用独立端口。
+- 插件修改 `server.properties` 前会自动备份为 `server.properties.bak-krguiweb-时间`；
+- 如果面板用启动参数而不是 `server.properties` 管理端口，请手动把 `server-port` 改为空闲端口；
+- 共用模式会增加一层转发，能用独立端口时优先用独立端口；
+- 主端口共用为正式功能，但不同面板对单端口的协议放行策略不同，请以实际测试为准。
+
+---
 
 ---
 
@@ -351,15 +365,19 @@ TPS 由 Paper / Purpur 提供，Spigot 等服务端没有该接口，属于正�
 游戏内执行 `/krgweb status`，或查看控制台启动日志。
 
 **Q8：升级 0.0.0.2 后 ip 会变吗？**
-如果旧配置的 `ip` 是 0.0.0.1 的默认值 `127.0.0.1`，插件会自动升级为 `0.0.0.0` 并写入 `config-version: 2`；
+如果旧配置的 `ip` 是 0.0.0.1 的默认值 `127.0.0.1`，插件会自动升级为 `0.0.0.0` 并写入 `config-version: 3`；
 如果你自己改成了其他 IP（例如 192.168.1.10），不会被改动。
 
 **Q9：日志文件在哪里？**
 `plugins/KRGUIweb/logs/`，每天一个文件，单个文件超过 512KB 自动新建，默认保留 30 天。
 
 **Q10：主端口共用怎么用？**
-把 `server-port` 改为 `mc-target-port`（默认 25566），开启 `share-main-port`，
-面板只开放 `shared-port`（默认 25565），详见“主端口共用”章节。
+把 `port` 填成面板开放的主端口（例如 20294，不一定是 25565），`share-main-port` 设为 `auto` 或 `true`。
+如果 MC 正在占用这个端口，插件会自动把 `server-port` 改为空闲端口并提示重启；重启后网页和 MC 共用该端口。
+
+**Q11：面板主端口不是 25565 怎么办？**
+直接把 `port` 填成面板实际开放的主端口即可（例如 20294、30000）。
+插件不再假设 25565；`auto` 模式会自动判断是否需要共用。
 
 ---
 

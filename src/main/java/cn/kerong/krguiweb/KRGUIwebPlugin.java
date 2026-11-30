@@ -37,6 +37,10 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         this.webConfig = WebConfig.load(this);
         initLogger();
         logStartup(upgrade);
+        if (webConfig.isPendingRestart()) {
+            getLogger().warning(webConfig.getPendingRestartMessage());
+            getLogger().warning("本次启动不会开启网页服务；请重启服务器后自动生效。");
+        }
 
         this.statusService = new StatusService(this);
         this.scheduler = new SchedulerAdapter(this);
@@ -128,7 +132,11 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         fileLogger.info("KRGUIweb v" + getDescription().getVersion() + " 启用");
         fileLogger.info("配置: ip=" + webConfig.getIp()
                 + ", port=" + webConfig.getPort()
-                + ", share-main-port=" + webConfig.isShareMainPort()
+                + ", share-main-port=" + webConfig.getShareMode()
+                + " (effective=" + webConfig.isShareMainPort() + ")"
+                + ", server-port=" + webConfig.getServerPort()
+                + ", mc-target-port=" + webConfig.getMcTargetPort()
+                + ", internal-http-port=" + webConfig.getInternalHttpPort()
                 + ", webui=" + webConfig.getWebuiFolder()
                 + ", logs=" + webConfig.getLogsFolder());
         if (upgrade.changed()) {
@@ -143,17 +151,30 @@ public final class KRGUIwebPlugin extends JavaPlugin {
             }
         }
         if (webConfig.isShareMainPort()) {
-            fileLogger.info("主端口共用: " + webConfig.getSharedIp() + ":" + webConfig.getSharedPort()
-                    + " -> HTTP 127.0.0.1:" + webConfig.getPort()
-                    + " / MC 127.0.0.1:" + webConfig.getMcTargetPort());
+            if (webConfig.isPendingRestart()) {
+                fileLogger.info("主端口共用: " + webConfig.getSharedIp() + ":" + webConfig.getSharedPort()
+                        + "（等待重启后启用）");
+            } else {
+                fileLogger.info("主端口共用: " + webConfig.getSharedIp() + ":" + webConfig.getSharedPort()
+                        + " -> HTTP 127.0.0.1:" + webConfig.getInternalHttpPort()
+                        + " / MC 127.0.0.1:" + webConfig.getMcTargetPort());
+            }
             if ("127.0.0.1".equals(webConfig.getIp())) {
                 fileLogger.warn("主端口共用已开启，但 ip 是 127.0.0.1，面板无法访问；请保持默认 0.0.0.0");
             }
+        }
+        if (webConfig.isPendingRestart()) {
+            fileLogger.warn(webConfig.getPendingRestartMessage());
         }
     }
 
     /** 启动网页服务（失败不会影响服务器运行，只记录原因）。 */
     public void startWebServer() {
+        if (webConfig.isPendingRestart()) {
+            getLogger().info("主端口共用等待重启，本次不启动网页服务。");
+            fileLogger.info("主端口共用等待重启，本次不启动网页服务。");
+            return;
+        }
         if (!webConfig.isEnabled()) {
             if (webServerManager != null) {
                 webServerManager.stop();
