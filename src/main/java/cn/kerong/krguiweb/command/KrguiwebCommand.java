@@ -56,6 +56,11 @@ public final class KrguiwebCommand implements CommandExecutor, TabCompleter {
         if (config.isPendingRestart()) {
             sender.sendMessage(ChatColor.YELLOW + config.getPendingRestartMessage());
         }
+        if (config.isFallbackActive()) {
+            sender.sendMessage(ChatColor.GRAY + "主端口共用: " + ChatColor.YELLOW + "已回退到端口 "
+                    + config.getHttpPort());
+            sender.sendMessage(ChatColor.YELLOW + config.getFallbackMessage());
+        }
         sender.sendMessage(ChatColor.GRAY + "访问地址: " + ChatColor.WHITE
                 + (running ? manager.getAddress() : config.getPublicAddress()));
         if (config.isShareMainPort()) {

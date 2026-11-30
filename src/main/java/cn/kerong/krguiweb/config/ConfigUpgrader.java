@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 public final class ConfigUpgrader {
 
-    public static final int CURRENT_CONFIG_VERSION = 3;
+    public static final int CURRENT_CONFIG_VERSION = 4;
 
     private static final Pattern VERSION_PATTERN = Pattern.compile("(?m)^config-version:\\s*(\\d+)\\s*$");
     private static final Pattern IP_PATTERN = Pattern.compile("(?m)^ip:\\s*(.*?)\\s*$");
@@ -54,6 +54,7 @@ public final class ConfigUpgrader {
         boolean ipChanged = false;
         boolean keysAdded = false;
         boolean changed = false;
+        boolean rewritten = false;
 
         if (oldVersion < 2) {
             if (oldIp == null || oldIp.isBlank() || "127.0.0.1".equals(oldIp)) {
@@ -121,13 +122,18 @@ public final class ConfigUpgrader {
             changed = true;
         }
 
+        if (oldVersion < 4) {
+            rewritten = ConfigRewriter.rewrite(plugin);
+            changed = true;
+        }
+
         if (!text.contains("logs-enabled:")) {
             text = appendBlock(text, logsBlock());
             keysAdded = true;
             changed = true;
         }
 
-        if (changed) {
+        if (changed && !rewritten) {
             try {
                 Files.writeString(file, text, StandardCharsets.UTF_8);
                 plugin.reloadConfig();

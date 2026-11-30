@@ -1,7 +1,7 @@
 # KRGUIweb
 
 > 在 Minecraft 服务器上部署你的服务器官网 —— 支持网页变量、JSON API、云面板容器全自动部署。
-> 当前版本：**0.0.0.3** · 官网：https://kerong.xin/mbuiwed
+> 当前版本：**0.0.0.4** · 官网：https://kerong.xin/mbuiwed
 
 ## 简介
 
@@ -17,6 +17,7 @@ KRGUIweb 是一个轻量级 Minecraft 服务端插件，内置网页服务器（
 - **自定义变量**：`config.yml` 里配置 `custom-variables`，网页写 `{custom_名字}`
 - **超详细日志**：`plugins/KRGUIweb/logs/`，每天一个文件，单文件超过 512KB 自动新建，默认保留 30 天
 - **主端口共用（正式）**：面板只有一个主端口时，自动识别 HTTP / Minecraft 流量并转发；`auto` 模式自动判断，支持任意主端口（如 20294），不再固定 25565
+- **端口冲突自动回退**：面板强制 MC 占用主端口时，自动回退到 `fallback-web-port` 并启动网页，不再无限等待重启
 - **自定义 404 / 目录列表 / 访问日志**
 - **跨服务端**：Spigot、Paper、Purpur、Leaf、Folia（多线程）、Mohist / Arclight / CatServer（混合端）、
   BungeeCord / Velocity 群组服子服
@@ -26,7 +27,7 @@ KRGUIweb 是一个轻量级 Minecraft 服务端插件，内置网页服务器（
 
 ## 快速开始
 
-1. 下载 `KRGUIweb-0.0.0.3.jar`（[官网](https://kerong.xin/mbuiwed) 或 [Releases](https://github.com/SUZHE014/KRGUIweb/releases)）。
+1. 下载 `KRGUIweb-0.0.0.4.jar`（[官网](https://kerong.xin/mbuiwed) 或 [Releases](https://github.com/SUZHE014/KRGUIweb/releases)）。
 2. 放进服务器 `plugins` 文件夹，重启服务器。
 3. 插件自动生成 `plugins/KRGUIweb/` 下的配置、网页文件与 `logs/` 日志目录。
 4. 浏览器访问 `http://服务器IP:8080`。
@@ -59,6 +60,8 @@ share-main-port: auto  # port 与 server-port 相同则自动开启
 
 - 如果 MC 服务端正在使用公共端口，插件会自动把 `server-port` 改为空闲端口，并提示重启；
 - 重启后插件接管公共端口，网页和 MC 共用该端口；
+- 如果面板每次启动都把 `server-port` 重置回公共端口，插件无法接管，会自动回退到
+  `fallback-web-port`（默认 `port+1`，例如 20295）并启动网页服务，日志提示“网页已回退”；
 - 插件修改 `server.properties` 前会自动备份。
 
 也可以强制开启：`share-main-port: true`，并用 `mc-target-port` / `internal-http-port`
@@ -82,7 +85,7 @@ share-main-port: auto  # port 与 server-port 相同则自动开启
 ```bash
 # 需要 JDK 17+ 与 Maven 3.9+
 mvn package
-# 产物：target/KRGUIweb-0.0.0.3.jar
+# 产物：target/KRGUIweb-0.0.0.4.jar
 ```
 
 项目使用 `paper-api 1.19.4-R0.1-SNAPSHOT` 作为编译依赖（provided），
@@ -123,6 +126,7 @@ src/main/resources/
 
 ## 版本
 
+- `0.0.0.4` — 修复面板强制占用主端口时网页永远打不开：自动回退到 `fallback-web-port`；配置重写精简、删除废弃键、主端口共用移到顶部。
 - `0.0.0.3` — 主端口共用正式化：`share-main-port: auto`，`port` 即面板主端口（支持任意端口，不固定 25565），自动检测 server-port 冲突并自动修复 + 提示重启。
 - `0.0.0.2` — 配置自动升级（ip 默认 0.0.0.0）、超详细日志、主端口共用、`/krgweb reload`。
 - `0.0.0.1` — 首个版本：网页服务器、变量系统、JSON API、Folia 支持、自动部署。

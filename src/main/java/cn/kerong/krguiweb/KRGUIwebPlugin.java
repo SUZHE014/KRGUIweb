@@ -41,6 +41,9 @@ public final class KRGUIwebPlugin extends JavaPlugin {
             getLogger().warning(webConfig.getPendingRestartMessage());
             getLogger().warning("本次启动不会开启网页服务；请重启服务器后自动生效。");
         }
+        if (webConfig.isFallbackActive()) {
+            getLogger().warning(webConfig.getFallbackMessage());
+        }
 
         this.statusService = new StatusService(this);
         this.scheduler = new SchedulerAdapter(this);
@@ -171,6 +174,10 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         }
         if (webConfig.isPendingRestart()) {
             fileLogger.warn(webConfig.getPendingRestartMessage());
+        }
+        if (webConfig.isFallbackActive()) {
+            fileLogger.warn(webConfig.getFallbackMessage());
+            fileLogger.info("网页回退端口: " + webConfig.getHttpPort());
         }
     }
 

@@ -30,6 +30,10 @@ public final class WebConfig {
     private final int mcTargetPort;
     private final boolean autoFixServerPort;
     private final int sharedConnectTimeoutMs;
+    private final int fallbackWebPort;
+    private final boolean fallbackActive;
+    private final String fallbackMessage;
+    private final int httpPort;
     private final int serverPort;
     private final boolean pendingRestart;
     private final String pendingRestartMessage;
@@ -64,6 +68,7 @@ public final class WebConfig {
         this.shareMode = parseShareMode(config.get("share-main-port", "auto"));
         this.autoFixServerPort = config.getBoolean("auto-fix-server-port", true);
         this.sharedConnectTimeoutMs = Math.max(500, config.getInt("share-connect-timeout-ms", 5000));
+        this.fallbackWebPort = Math.max(0, config.getInt("fallback-web-port", 0));
         int configuredInternalHttp = config.getInt("internal-http-port", 0);
         int configuredMcTarget = config.getInt("mc-target-port", 0);
         this.serverPort = detectServerPort();
@@ -73,18 +78,34 @@ public final class WebConfig {
             case FALSE -> false;
             case AUTO -> port == serverPort;
         };
-        this.shareMainPort = effectiveShare;
+        boolean finalShare = effectiveShare;
 
         int resolvedMcTarget = configuredMcTarget > 0 ? configuredMcTarget : serverPort;
         int resolvedInternalHttp = configuredInternalHttp;
         boolean restartPending = false;
         String restartMessage = "";
+        boolean fallbackActive = false;
+        int fallbackPort = 0;
+        String fallbackMessage = "";
 
         if (effectiveShare) {
             if (port == resolvedMcTarget) {
                 // MC 服务端正在使用公共端口，必须先把它挪到别的端口
                 int configuredPort = ServerPropertiesEditor.getServerPort();
-                if (configuredPort > 0 && configuredPort != port) {
+                int markerPort = PortFixMarker.read(plugin);
+                if (markerPort > 0 && configuredPort == port) {
+                    // 面板把 server-port 重置回公共端口：无法接管，回退网页端口
+                    fallbackActive = true;
+                    fallbackPort = chooseFallbackPort(port, serverPort, fallbackWebPort);
+                    resolvedMcTarget = markerPort;
+                    resolvedInternalHttp = 0;
+                    restartPending = false;
+                    restartMessage = "";
+                    fallbackMessage = "面板强制 MC 使用公共端口 " + port
+                            + "（server-port 已改但运行端口未变），主端口共用无法接管。网页已回退到 "
+                            + fallbackPort + "；请在面板开放 " + fallbackPort
+                            + "，或把 port 改为面板允许的端口。";
+                } else if (configuredPort > 0 && configuredPort != port) {
                     // server.properties 已经改过，等待重启
                     resolvedMcTarget = configuredPort;
                     restartPending = true;
@@ -101,6 +122,7 @@ public final class WebConfig {
                                 + "，已自动把 server-port 改为 " + newTarget
                                 + "。请重启服务器；重启后插件将接管 " + port + "。";
                         ConfigTextUpdater.setShareMainPort(plugin, true);
+                        PortFixMarker.write(plugin, newTarget);
                     } else {
                         resolvedMcTarget = serverPort;
                         restartPending = true;
@@ -132,6 +154,11 @@ public final class WebConfig {
         this.internalHttpPort = resolvedInternalHttp;
         this.pendingRestart = restartPending;
         this.pendingRestartMessage = restartMessage;
+        this.fallbackActive = fallbackActive;
+        this.fallbackMessage = fallbackMessage;
+        this.shareMainPort = fallbackActive ? false : finalShare;
+        this.httpPort = fallbackActive ? fallbackPort
+                : (shareMainPort ? resolvedInternalHttp : port);
 
         String folder = config.getString("webui-folder", "webui");
         this.webuiFolder = resolvePath(plugin, folder);
@@ -198,6 +225,20 @@ public final class WebConfig {
         }
     }
 
+    private int chooseFallbackPort(int publicPort, int mcPort, int configuredFallback) {
+        if (configuredFallback > 0) {
+            return configuredFallback;
+        }
+        int candidate = PortFinder.findFreePort(publicPort, 10, publicPort, mcPort);
+        if (candidate > 0) {
+            return candidate;
+        }
+        if (PortFinder.isFree(8080)) {
+            return 8080;
+        }
+        return PortFinder.ephemeral();
+    }
+
     private static int validPort(KRGUIwebPlugin plugin, int value, int fallback, String key) {
         if (value < 1 || value > 65535) {
             plugin.getLogger().warning("config.yml 的 " + key + " 无效: " + value + "，已回退到 " + fallback);
@@ -236,7 +277,7 @@ public final class WebConfig {
     }
 
     public int getHttpBindPort() {
-        return shareMainPort ? internalHttpPort : port;
+        return httpPort;
     }
 
     public boolean isShareMainPort() {
@@ -296,7 +337,20 @@ public final class WebConfig {
         if ("0.0.0.0".equals(displayIp) || "::".equals(displayIp) || "[::]".equals(displayIp)) {
             displayIp = "127.0.0.1";
         }
-        return "http://" + displayIp + ":" + port;
+        int displayPort = fallbackActive ? httpPort : port;
+        return "http://" + displayIp + ":" + displayPort;
+    }
+
+    public boolean isFallbackActive() {
+        return fallbackActive;
+    }
+
+    public String getFallbackMessage() {
+        return fallbackMessage;
+    }
+
+    public int getHttpPort() {
+        return httpPort;
     }
 
     public Path getWebuiFolder() {
