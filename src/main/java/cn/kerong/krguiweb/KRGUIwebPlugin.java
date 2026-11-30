@@ -150,6 +150,12 @@ public final class KRGUIwebPlugin extends JavaPlugin {
                 fileLogger.info("配置升级: 已补充新增配置键（logs / 主端口共用）");
             }
         }
+        if (webConfig.getShareMode() == cn.kerong.krguiweb.config.WebConfig.ShareMode.AUTO
+                && !webConfig.isShareMainPort()) {
+            fileLogger.info("share-main-port=auto 判断为关闭（port=" + webConfig.getPort()
+                    + " 与 server-port=" + webConfig.getServerPort() + " 不同）；"
+                    + "如面板只有一个主端口，请把 share-main-port 设为 true。");
+        }
         if (webConfig.isShareMainPort()) {
             if (webConfig.isPendingRestart()) {
                 fileLogger.info("主端口共用: " + webConfig.getSharedIp() + ":" + webConfig.getSharedPort()
