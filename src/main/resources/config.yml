@@ -6,7 +6,7 @@
 # ============================================================
 
 # 配置版本（插件自动维护，勿改）
-config-version: 4
+config-version: 5
 
 # 网页服务开关
 enabled: true
@@ -14,31 +14,9 @@ enabled: true
 # 监听地址（非专业人士勿改，保持 0.0.0.0）
 ip: 0.0.0.0
 
-# 公共端口：浏览器访问 服务器IP:端口
-# 面板只有一个主端口时，这里填面板主端口（如 20294、25565）
+# 网页端口：浏览器访问 服务器IP:端口
+# 请在面板申请开放该端口，或填面板已开放的其他端口
 port: 8080
-
-# ------------------------ 主端口共用（正式功能） ------------------------
-# auto  = 自动判断（推荐）
-# true  = 强制开启
-# false = 关闭
-# 开启后网页和 MC 共用 port；MC 占用 port 时会自动改 server-port 并提示重启
-share-main-port: auto
-
-# 内部 HTTP 端口（0 = 自动选择）
-internal-http-port: 0
-
-# MC 服务端内部端口（0 = 自动读取 server-port）
-mc-target-port: 0
-
-# 公共端口被 MC 占用时，自动改 server-port（需重启服务器）
-auto-fix-server-port: true
-
-# 面板强制 MC 占用 port 时，网页回退端口（0 = 自动，默认 port+1）
-fallback-web-port: 0
-
-# 主端口共用连接超时（毫秒）
-share-connect-timeout-ms: 5000
 
 # 对外展示的网页地址（留空 = 自动）
 public-address: ""

@@ -37,13 +37,6 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         this.webConfig = WebConfig.load(this);
         initLogger();
         logStartup(upgrade);
-        if (webConfig.isPendingRestart()) {
-            getLogger().warning(webConfig.getPendingRestartMessage());
-            getLogger().warning("本次启动不会开启网页服务；请重启服务器后自动生效。");
-        }
-        if (webConfig.isFallbackActive()) {
-            getLogger().warning(webConfig.getFallbackMessage());
-        }
 
         this.statusService = new StatusService(this);
         this.scheduler = new SchedulerAdapter(this);
@@ -135,11 +128,6 @@ public final class KRGUIwebPlugin extends JavaPlugin {
         fileLogger.info("KRGUIweb v" + getDescription().getVersion() + " 启用");
         fileLogger.info("配置: ip=" + webConfig.getIp()
                 + ", port=" + webConfig.getPort()
-                + ", share-main-port=" + webConfig.getShareMode()
-                + " (effective=" + webConfig.isShareMainPort() + ")"
-                + ", server-port=" + webConfig.getServerPort()
-                + ", mc-target-port=" + webConfig.getMcTargetPort()
-                + ", internal-http-port=" + webConfig.getInternalHttpPort()
                 + ", webui=" + webConfig.getWebuiFolder()
                 + ", logs=" + webConfig.getLogsFolder());
         if (upgrade.changed()) {
@@ -149,45 +137,14 @@ public final class KRGUIwebPlugin extends JavaPlugin {
                 fileLogger.info("配置升级: ip " + upgrade.oldIp() + " -> " + upgrade.newIp()
                         + "（旧默认自动升级）");
             }
-            if (upgrade.keysAdded()) {
-                fileLogger.info("配置升级: 已补充新增配置键（logs / 主端口共用）");
+            if (upgrade.keysRemoved()) {
+                fileLogger.info("配置升级: 主端口共用相关配置已删除（0.0.0.5 起移除该功能）");
             }
-        }
-        if (webConfig.getShareMode() == cn.kerong.krguiweb.config.WebConfig.ShareMode.AUTO
-                && !webConfig.isShareMainPort()) {
-            fileLogger.info("share-main-port=auto 判断为关闭（port=" + webConfig.getPort()
-                    + " 与 server-port=" + webConfig.getServerPort() + " 不同）；"
-                    + "如面板只有一个主端口，请把 share-main-port 设为 true。");
-        }
-        if (webConfig.isShareMainPort()) {
-            if (webConfig.isPendingRestart()) {
-                fileLogger.info("主端口共用: " + webConfig.getSharedIp() + ":" + webConfig.getSharedPort()
-                        + "（等待重启后启用）");
-            } else {
-                fileLogger.info("主端口共用: " + webConfig.getSharedIp() + ":" + webConfig.getSharedPort()
-                        + " -> HTTP 127.0.0.1:" + webConfig.getInternalHttpPort()
-                        + " / MC 127.0.0.1:" + webConfig.getMcTargetPort());
-            }
-            if ("127.0.0.1".equals(webConfig.getIp())) {
-                fileLogger.warn("主端口共用已开启，但 ip 是 127.0.0.1，面板无法访问；请保持默认 0.0.0.0");
-            }
-        }
-        if (webConfig.isPendingRestart()) {
-            fileLogger.warn(webConfig.getPendingRestartMessage());
-        }
-        if (webConfig.isFallbackActive()) {
-            fileLogger.warn(webConfig.getFallbackMessage());
-            fileLogger.info("网页回退端口: " + webConfig.getHttpPort());
         }
     }
 
     /** 启动网页服务（失败不会影响服务器运行，只记录原因）。 */
     public void startWebServer() {
-        if (webConfig.isPendingRestart()) {
-            getLogger().info("主端口共用等待重启，本次不启动网页服务。");
-            fileLogger.info("主端口共用等待重启，本次不启动网页服务。");
-            return;
-        }
         if (!webConfig.isEnabled()) {
             if (webServerManager != null) {
                 webServerManager.stop();
@@ -213,8 +170,6 @@ public final class KRGUIwebPlugin extends JavaPlugin {
             fileLogger.warn("  1) 端口是否被其他程序占用（换一个端口再试）");
             getLogger().warning("  2) 云面板是否已申请开放该端口");
             fileLogger.warn("  2) 云面板是否已申请开放该端口");
-            getLogger().warning("  3) 主端口共用模式需把 server-port 改为 mc-target-port 并重启");
-            fileLogger.warn("  3) 主端口共用模式需把 server-port 改为 mc-target-port 并重启");
             getLogger().warning("修改后执行 /krgweb reload 重新启动网页服务");
             fileLogger.warn("修改后执行 /krgweb reload 重新启动网页服务");
         }

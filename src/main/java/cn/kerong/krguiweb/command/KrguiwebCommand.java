@@ -50,30 +50,9 @@ public final class KrguiwebCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.GOLD + "===== KRGUIweb v"
                 + plugin.getDescription().getVersion() + " =====");
         sender.sendMessage(ChatColor.GRAY + "网页服务: "
-                + (config.isPendingRestart()
-                        ? ChatColor.YELLOW + "等待重启（主端口共用需重启服务器）"
-                        : running ? ChatColor.GREEN + "运行中" : ChatColor.RED + "未运行"));
-        if (config.isPendingRestart()) {
-            sender.sendMessage(ChatColor.YELLOW + config.getPendingRestartMessage());
-        }
-        if (config.isFallbackActive()) {
-            sender.sendMessage(ChatColor.GRAY + "主端口共用: " + ChatColor.YELLOW + "已回退到端口 "
-                    + config.getHttpPort());
-            sender.sendMessage(ChatColor.YELLOW + config.getFallbackMessage());
-        }
+                + (running ? ChatColor.GREEN + "运行中" : ChatColor.RED + "未运行"));
         sender.sendMessage(ChatColor.GRAY + "访问地址: " + ChatColor.WHITE
                 + (running ? manager.getAddress() : config.getPublicAddress()));
-        if (config.isShareMainPort()) {
-            sender.sendMessage(ChatColor.GRAY + "主端口共用: " + ChatColor.GREEN + "开启"
-                    + ChatColor.GRAY + " (公共端口 " + config.getSharedPort()
-                    + " -> HTTP 127.0.0.1:" + config.getInternalHttpPort()
-                    + " / MC 127.0.0.1:" + config.getMcTargetPort() + ")");
-        } else if (config.getShareMode() == cn.kerong.krguiweb.config.WebConfig.ShareMode.AUTO) {
-            sender.sendMessage(ChatColor.GRAY + "主端口共用: " + ChatColor.YELLOW + "auto"
-                    + ChatColor.GRAY + "（port 与 server-port 相同才开启）");
-        } else {
-            sender.sendMessage(ChatColor.GRAY + "主端口共用: " + ChatColor.RED + "关闭");
-        }
         sender.sendMessage(ChatColor.GRAY + "网页目录: " + ChatColor.WHITE
                 + config.getWebuiFolder());
         sender.sendMessage(ChatColor.GRAY + "日志目录: " + ChatColor.WHITE

@@ -6,11 +6,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 
 /**
- * 0.0.0.4 配置重写器：把旧的冗长配置重写成精简版，
- * 保留用户已填的值，删除废弃键（shared-port），并把主端口共用移到顶部。
+ * 0.0.0.5 配置重写器：把旧配置重写成精简版，
+ * 保留用户已填的值，并删除主端口共用相关的全部配置键
+ * （share-main-port、internal-http-port、mc-target-port、auto-fix-server-port、
+ * fallback-web-port、share-connect-timeout-ms 以及废弃的 shared-port）。
  */
 public final class ConfigRewriter {
 
@@ -29,30 +30,13 @@ public final class ConfigRewriter {
         sb.append("#  官网: https://kerong.xin/mbuiwed\n");
         sb.append("# ============================================================\n\n");
 
-        sb.append("# 配置版本（插件自动维护，勿改）\nconfig-version: 4\n\n");
+        sb.append("# 配置版本（插件自动维护，勿改）\nconfig-version: 5\n\n");
         sb.append("# 网页服务开关\nenabled: ").append(config.getBoolean("enabled", true)).append("\n\n");
         sb.append("# 监听地址（非专业人士勿改，保持 0.0.0.0）\nip: ")
                 .append(quote(config.getString("ip", "0.0.0.0"))).append("\n\n");
-        sb.append("# 公共端口：浏览器访问 服务器IP:端口\n")
-                .append("# 面板只有一个主端口时，这里填面板主端口（如 20294、25565）\n")
+        sb.append("# 网页端口：浏览器访问 服务器IP:端口\n")
+                .append("# 请在面板申请开放该端口，或填面板已开放的其他端口\n")
                 .append("port: ").append(config.getInt("port", 8080)).append("\n\n");
-
-        sb.append("# ------------------------ 主端口共用（正式功能） ------------------------\n");
-        sb.append("# auto  = 自动判断（推荐）\n");
-        sb.append("# true  = 强制开启\n");
-        sb.append("# false = 关闭\n");
-        sb.append("# 开启后网页和 MC 共用 port；MC 占用 port 时会自动改 server-port 并提示重启\n");
-        sb.append("share-main-port: ").append(shareValue(config.get("share-main-port", "auto"))).append("\n\n");
-        sb.append("# 内部 HTTP 端口（0 = 自动选择）\ninternal-http-port: ")
-                .append(config.getInt("internal-http-port", 0)).append("\n\n");
-        sb.append("# MC 服务端内部端口（0 = 自动读取 server-port）\nmc-target-port: ")
-                .append(config.getInt("mc-target-port", 0)).append("\n\n");
-        sb.append("# 公共端口被 MC 占用时，自动改 server-port（需重启服务器）\nauto-fix-server-port: ")
-                .append(config.getBoolean("auto-fix-server-port", true)).append("\n\n");
-        sb.append("# 面板强制 MC 占用 port 时，网页回退端口（0 = 自动，默认 port+1）\nfallback-web-port: ")
-                .append(config.getInt("fallback-web-port", 0)).append("\n\n");
-        sb.append("# 主端口共用连接超时（毫秒）\nshare-connect-timeout-ms: ")
-                .append(config.getInt("share-connect-timeout-ms", 5000)).append("\n\n");
         sb.append("# 对外展示的网页地址（留空 = 自动）\npublic-address: ")
                 .append(quote(config.getString("public-address", ""))).append("\n\n");
 
@@ -123,13 +107,6 @@ public final class ConfigRewriter {
             plugin.getLogger().warning("重写 config.yml 失败: " + e.getMessage());
             return false;
         }
-    }
-
-    private static String shareValue(Object value) {
-        if (value instanceof Boolean bool) {
-            return bool.toString();
-        }
-        return String.valueOf(value);
     }
 
     private static String quote(String value) {

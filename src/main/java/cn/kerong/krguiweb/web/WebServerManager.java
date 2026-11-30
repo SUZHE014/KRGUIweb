@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * 内置网页服务器：基于 JDK 自带 HttpServer，零第三方依赖。
  * 支持静态文件、变量替换、JSON API、自定义 404、目录列表。
+ * 0.0.0.5 起直接监听 ip:port，不再提供主端口共用。
  */
 public final class WebServerManager {
 
@@ -31,7 +32,6 @@ public final class WebServerManager {
     private final FileLogger fileLogger;
     private HttpServer server;
     private ExecutorService executor;
-    private SharedPortProxy sharedProxy;
     private volatile boolean running;
     private final ThreadLocal<RequestLog> currentRequest = new ThreadLocal<>();
 
@@ -48,21 +48,15 @@ public final class WebServerManager {
     }
 
     public String getAddress() {
-        if (config.isShareMainPort()) {
-            return config.getPublicAddress();
-        }
-        return "http://" + config.getHttpBindIp() + ":" + config.getHttpBindPort();
+        return config.getPublicAddress();
     }
 
     public void start() throws IOException {
         if (running) {
             stop();
         }
-        if (config.isShareMainPort() && config.getInternalHttpPort() <= 0) {
-            throw new IOException("主端口共用内部 HTTP 端口未就绪，请重启服务器后再试");
-        }
         InetSocketAddress address = new InetSocketAddress(
-                config.getHttpBindIp(), config.getHttpBindPort());
+                config.getIp(), config.getHttpBindPort());
         HttpServer httpServer = HttpServer.create(address, 64);
         httpServer.createContext("/", this::handle);
 
@@ -78,51 +72,15 @@ public final class WebServerManager {
         this.server = httpServer;
         this.running = true;
 
-        String addressText = "http://" + config.getHttpBindIp() + ":" + config.getHttpBindPort();
-        if (config.isShareMainPort()) {
-            addressText = config.getPublicAddress()
-                    + " (内部 HTTP 127.0.0.1:" + config.getHttpBindPort() + ")";
-        }
+        String addressText = "http://" + config.getIp() + ":" + config.getHttpBindPort();
         plugin.getLogger().info("网页服务已启动: " + addressText
                 + "  (网页目录: " + config.getWebuiFolder() + ")");
         fileLogger.info("网页服务已启动: " + addressText
                 + " (网页目录: " + config.getWebuiFolder() + ")");
-
-        if (config.isShareMainPort()) {
-            sharedProxy = new SharedPortProxy(plugin, config, fileLogger);
-            try {
-                sharedProxy.start();
-            } catch (IOException e) {
-                plugin.getLogger().warning("主端口共用启动失败：" + e.getMessage());
-                fileLogger.error("主端口共用启动失败: " + e.getMessage());
-                if (config.getSharedPort() == parseServerPort()) {
-                    String hint = "你的 server.properties 的 server-port 仍是 "
-                            + config.getSharedPort() + "，请改为 mc-target-port（"
-                            + config.getMcTargetPort() + "）并重启服务器后再试。";
-                    plugin.getLogger().warning(hint);
-                    fileLogger.warn(hint);
-                }
-                stop();
-                throw e;
-            }
-        }
-    }
-
-    private int parseServerPort() {
-        try {
-            return Integer.parseInt(cn.kerong.krguiweb.util.ServerProperties.get("server-port"));
-        } catch (RuntimeException e) {
-            return -1;
-        }
     }
 
     public void stop() {
         running = false;
-        if (sharedProxy != null) {
-            sharedProxy.stop();
-            sharedProxy = null;
-            fileLogger.info("主端口共用已停止");
-        }
         if (server != null) {
             try {
                 server.stop(0);
